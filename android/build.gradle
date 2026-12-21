@@ -38,6 +38,23 @@ android {
 
     buildToolsVersion androidBuildToolsVersion
 
+    // Gradle ignores the <uses-sdk> of the manifest, and without these the APK ends up
+    // with targetSdkVersion 1, which makes Android add legacy permissions on its own
+    // and warn that the app is made for an old Android version.
+    defaultConfig {
+        minSdkVersion 28
+        targetSdkVersion 28
+    }
+
+    // Qt 5.12 loads its libraries from the app's native library folder, so they must be
+    // extracted at install time. With minSdk 23+ Gradle stores them uncompressed inside
+    // the APK instead and the app would fail to start ("Can't create main activity").
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     sourceSets {
         main {
             manifest.srcFile 'AndroidManifest.xml'
