@@ -68,7 +68,6 @@ int ChaffLauncher::readPort(uint8_t port)
     switch (port) {
     case 0:
         return chaffleft;
-        break;
     }
     return 0;
 }

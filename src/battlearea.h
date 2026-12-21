@@ -34,6 +34,8 @@
 
 #include <QList>
 class QSlider;
+class QStackedWidget;
+class QTabWidget;
 
 class BattleArea;
 
@@ -45,12 +47,15 @@ public:
     Drawable(BattleArea *area);
 
     void onRedrawRequested();
+    // Size of the battlefield in drawing units, the view is scaled to fit it
+    void setWorldSize(const QSize &size);
 
 protected:
     void paintEvent(QPaintEvent * /*event*/);
 
 private:
     QPointer<BattleArea> m_area;
+    QSize m_worldSize = QSize(512, 512);
     QTimer *m_redrawTimer;
 };
 
@@ -98,6 +103,7 @@ private:
     friend class Drawable;
 
     void storeScores();
+    void addDebugPage(DebugWindow *window, const QString &title);
 
     QList<DebugWindow *> dbgwindows;
     QPlainTextEdit *_dbedit = nullptr;
@@ -108,6 +114,9 @@ private:
 
     Drawable *mydrw;
     QWidget *infowindow;
+    QStackedWidget *m_viewStack = nullptr;
+    QTabWidget *m_debugTabs = nullptr;
+    PixButton *m_debugViewButton = nullptr;
     QTimer eventH;
     QMessageBox *ermsg;
 

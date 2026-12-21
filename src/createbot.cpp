@@ -22,6 +22,9 @@
 #include "battlearea.h"
 #include "commonsymbols.h"
 #include "instruktion.h"
+#include "examplebots.h"
+#include "codekeyboard.h"
+#include "screenmanager.h"
 #include "startsbatt.h"
 #include <QCloseEvent>
 #include <QHBoxLayout>
@@ -33,6 +36,12 @@
 #include <QTextBlock>
 #include <QTextStream>
 #include <QVBoxLayout>
+#include <functional>
+#include <QFontDatabase>
+#include <QScroller>
+#include <QGuiApplication>
+#include <QInputMethod>
+#include <QTabWidget>
 #include <QHBoxLayout>
 #include <qregexp.h>
 
@@ -45,19 +54,29 @@ CreateBot::CreateBot()
     mainLayout->setMargin(0);
     setLayout(mainLayout);
 
+    ScreenManager::manage(this);
     setAttribute(Qt::WA_DeleteOnClose);
     edittxt = new MyQMultiLineEdit(this);
-    edittxt->setFont(QFont("helvetica", 9));
+    // Same font in both so the latency column lines up with the code lines.
+    // Change the pixel size here to make the code bigger or smaller.
+    QFont codeFont = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    codeFont.setPixelSize(26);
+    edittxt->setFont(codeFont);
+    // Phone keyboards: no word suggestions or automatic capital letters in code
+    edittxt->setInputMethodHints(Qt::ImhNoPredictiveText | Qt::ImhNoAutoUppercase | Qt::ImhPreferLowercase);
     showlatency = new QPlainTextEdit(this);
-    showlatency->setFont(QFont("helvetica", 9));
+    showlatency->setFont(codeFont);
     connect(edittxt->verticalScrollBar(), SIGNAL(valueChanged(int)),
             this, SLOT(setShowlatencyScrollValue(int)));
     connect(showlatency->verticalScrollBar(), SIGNAL(valueChanged(int)),
             this, SLOT(setEdittxtScrollValue(int)));
-    showlatency->setMaximumWidth(100);
+    showlatency->setMaximumWidth(200);
     showlatency->setReadOnly(true);
 
     menb = new QMenuBar(this);
+    // On Android the Qt default puts the menu bar in the system action bar (the
+    // three dots button), which this app doesn't show. Keep it inside the window.
+    menb->setNativeMenuBar(false);
     mainLayout->addWidget(menb);
 
     File = menb->addMenu("&File");
@@ -66,6 +85,10 @@ CreateBot::CreateBot()
     action->setShortcut(QKeySequence::New);
     action = File->addAction("&Open", this, SLOT(open()));
     action->setShortcut(QKeySequence::Open);
+    QMenu *examplesMenu = File->addMenu("Open &example");
+    for (const QString &exampleName : ExampleBots::names()) {
+        examplesMenu->addAction(exampleName, this, [this, exampleName]() { openExample(exampleName); });
+    }
     action = File->addAction("&Save", this, SLOT(save()));
     action->setShortcut(QKeySequence::Save);
     action = File->addAction("S&ave As", this, SLOT(saveas()));
@@ -108,7 +131,8 @@ CreateBot::CreateBot()
     boxarea->setLayout(new QVBoxLayout);
     scrvw->setWidgetResizable(true);
     scrvw->setWidget(boxarea);
-    scrvw->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    scrvw->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    QScroller::grabGesture(scrvw->viewport(), QScroller::TouchGesture);
 
     amountRAM = new QComboBox(boxarea);
     amountRAM->setEditable(false);
@@ -132,17 +156,23 @@ CreateBot::CreateBot()
                          SLOT(devchanged()));
     }
 
+    // The code and the device list don't fit side by side on a phone,
+    // so they get a tab each.
+    QWidget *codePage = new QWidget;
+    QVBoxLayout *codeLayout = new QVBoxLayout(codePage);
+    codeLayout->setMargin(0);
     QHBoxLayout *editorLayout = new QHBoxLayout;
+    editorLayout->setMargin(0);
+    codeLayout->addLayout(editorLayout, 1);
     editorLayout->addWidget(showlatency);
     editorLayout->addWidget(edittxt);
-    editorLayout->addWidget(scrvw);
-    mainLayout->addLayout(editorLayout);
 
-    QDir botsPath = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/droidbattles/";
-    if (!botsPath.exists()) {
-        botsPath.mkpath(botsPath.absolutePath());
-    }
-    botname = botsPath.absoluteFilePath("unnamed");
+    m_tabs = new QTabWidget(this);
+    m_tabs->addTab(codePage, "Code");
+    m_tabs->addTab(scrvw, "Devices");
+    mainLayout->addWidget(m_tabs, 1);
+
+    botname = QDir(ExampleBots::botsDirectory()).absoluteFilePath("unnamed");
 
     m_searchWidget = new QWidget;
     m_searchWidget->setLayout(new QHBoxLayout);
@@ -157,9 +187,45 @@ CreateBot::CreateBot()
     connect(m_searchInput, SIGNAL(escapePressed()), edittxt, SLOT(setFocus()));
     mainLayout->addWidget(m_searchWidget);
 
-    gfxbutton = new QPushButton(this);
+    gfxbutton = new QPushButton("Picture", this);
     gfxbutton->setIcon(QIcon(gfx));
-    mainLayout->addWidget(gfxbutton);
+
+    // Row of the symbols the assembly needs, which are a hassle to find on a phone
+    // keyboard. The buttons never take focus, so the keyboard stays up while typing.
+    QWidget *keyBar = new QWidget;
+    QHBoxLayout *keyLayout = new QHBoxLayout(keyBar);
+    keyLayout->setContentsMargins(0, 0, 0, 0);
+    keyLayout->setSpacing(6);
+    auto addKey = [this, keyLayout](const QString &label, const std::function<void()> &action) {
+        QPushButton *key = new QPushButton(label);
+        key->setFocusPolicy(Qt::NoFocus);
+        key->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        connect(key, &QPushButton::clicked, this, action);
+        keyLayout->addWidget(key);
+    };
+    addKey("Undo", [this]() { edittxt->undo(); });
+    addKey("Redo", [this]() { edittxt->redo(); });
+    for (const QString &symbol : {":", ";", ",", "@", "#", "%", "+", "-"}) {
+        addKey(symbol, [this, symbol]() { edittxt->insertPlainText(symbol); });
+    }
+    addKey("Assemble", [this]() { onAssembleAction(); });
+    // The editor has its own keyboard docked under the code. The system keyboard is
+    // never used; KeyboardManager brings this one back when the code gets touched.
+    m_keyboard = new CodeKeyboard;
+    m_keyboard->setTarget(edittxt);
+    edittxt->setProperty("codeKeyboard", QVariant::fromValue<QObject *>(m_keyboard));
+    // The search field sits under the docked keyboard, so it shares it
+    m_searchInput->setProperty("codeKeyboard", QVariant::fromValue<QObject *>(m_keyboard));
+    gfxbutton->setFocusPolicy(Qt::NoFocus);
+    gfxbutton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    keyLayout->addWidget(gfxbutton);
+    codeLayout->addWidget(keyBar);
+    codeLayout->addWidget(m_keyboard);
+    // With the keyboard up the menu and tabs would leave about one line for the code
+    connect(m_keyboard, &CodeKeyboard::shownChanged, this, [this](bool shown) {
+        menb->setVisible(!shown);
+        m_tabs->tabBar()->setVisible(!shown);
+    });
 
     QObject::connect(gfxbutton, SIGNAL(clicked()), this,
                      SLOT(choosepic()));
@@ -410,7 +476,6 @@ CreateBot::CreateBot()
     instrlatency[242] = 1;
 
     QSettings settings;
-    restoreGeometry(settings.value("CreateBotGeometry").toByteArray());
 
     settings.beginGroup("editor");
     QString filename = settings.value("lastfile").toString();
@@ -462,8 +527,6 @@ void CreateBot::closeEvent(QCloseEvent * /*event*/)
             break;
         }
     }
-    QSettings settings;
-    settings.setValue("CreateBotGeometry", saveGeometry());
 }
 
 /**
@@ -492,7 +555,7 @@ void CreateBot::newb()
     }
     amountRAM->setCurrentIndex(0);
 
-    botname = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/droidbattles/unnamed";
+    botname = QDir(ExampleBots::botsDirectory()).absoluteFilePath("unnamed");
     gfx = QPixmap(0, 0);
     changed = false;
     edittxt->document()->setModified(false);
@@ -508,24 +571,13 @@ void CreateBot::newb()
 void CreateBot::open()
 {
 
-    if (changed || edittxt->document()->isModified()) {
-        switch (QMessageBox::information(this, "BattleBots",
-                                         "The document contains unsaved work\n"
-                                         "Do you want to save it before opening?",
-                                         "&Save and open", "&Open", nullptr, 1)) {
-        case 0:
-            save();
-            break;
-        case 1: // Don't Save clicked or Alt-D pressed
-            break;
-        }
-    }
+    offerToSave("open");
 
     QSettings settings;
     settings.beginGroup("editor");
     QString filename = settings.value("lastfile").toString();
     if (filename.isEmpty()) {
-        filename = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/droidbattles/";
+        filename = ExampleBots::botsDirectory();
     }
 
     filename = QFileDialog::getOpenFileName(this, tr("Select bot source file"), filename, "*.basm");
@@ -536,6 +588,48 @@ void CreateBot::open()
     if (loadFile(filename)) {
         settings.setValue("lastfile", filename);
     }
+}
+
+/**
+	* Asks if the bot being edited should be saved before it is replaced
+	*/
+void CreateBot::offerToSave(const QString &then)
+{
+    if (changed || edittxt->document()->isModified()) {
+        if (QMessageBox::information(this, "BattleBots",
+                                     "The document contains unsaved work\n"
+                                     "Do you want to save it before " + then + "ing?",
+                                     "&Save and " + then, "&" + then.left(1).toUpper() + then.mid(1), nullptr, 1) == 0) {
+            save();
+        }
+    }
+}
+
+/**
+	* Opens one of the example bots that come with the game. The example is
+	* copied to the bots folder first, so changes to it are kept.
+	*/
+void CreateBot::openExample(const QString &name)
+{
+    offerToSave("open");
+
+    const QString path = ExampleBots::install(name);
+    if (path.isEmpty()) {
+        error("Couldn't copy the example " + name, -1);
+        return;
+    }
+
+    if (loadFile(path)) {
+        QSettings settings;
+        settings.beginGroup("editor");
+        settings.setValue("lastfile", path);
+    }
+}
+
+bool CreateBot::assembleFile(const QString &basmPath)
+{
+    CreateBot bot;
+    return bot.loadFile(basmPath) && bot.assemble();
 }
 
 bool CreateBot::loadFile(const QString &filename)

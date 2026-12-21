@@ -21,6 +21,8 @@
 #include "confedit.h"
 #include "createbot.h"
 #include "docbrowser.h"
+#include "examplebots.h"
+#include "screenmanager.h"
 #include "kothtournament.h"
 #include "pixbutton.h"
 #include "pixmapholder.h"
@@ -30,6 +32,11 @@
 #include "startsurvbatt.h"
 #include "starttournament.h"
 #include <QDebug>
+#include <QGridLayout>
+#include <QPainter>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QVBoxLayout>
 #include <ctime>
 //Added by qt3to4:
 #include <QStandardPaths>
@@ -40,9 +47,68 @@
 	* Constructor, creates the main menu, it's buttons
 	* and connects them
 	*/
+namespace {
+
+// Draws the menu picture as large as fits the widget (keeping its proportions) and keeps
+// the buttons on top of it, at positions given in the picture's own pixels.
+class MenuPanel : public QWidget
+{
+public:
+    explicit MenuPanel(QWidget *parent) : QWidget(parent)
+    {
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    }
+
+    // The window is sized from this; without it the window would get a size of zero
+    QSize sizeHint() const override { return QSize(500, 350); }
+    QSize minimumSizeHint() const override { return QSize(250, 175); }
+
+    void add(QPushButton *button, const QRect &pictureRect)
+    {
+        button->setParent(this);
+        m_buttons.append({ button, pictureRect });
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        painter.drawPixmap(pictureArea(), PixmapHolder::getpm(PixmapHolder::MainMenu));
+    }
+
+    void resizeEvent(QResizeEvent *) override
+    {
+        const QRect area = pictureArea();
+        const QSize picture = PixmapHolder::getpm(PixmapHolder::MainMenu).size();
+        const double scale = double(area.width()) / picture.width();
+        for (const Placed &placed : m_buttons) {
+            placed.button->setGeometry(area.x() + qRound(placed.rect.x() * scale),
+                                       area.y() + qRound(placed.rect.y() * scale),
+                                       qRound(placed.rect.width() * scale),
+                                       qRound(placed.rect.height() * scale));
+        }
+    }
+
+private:
+    struct Placed { QPushButton *button; QRect rect; };
+
+    QRect pictureArea() const
+    {
+        const QSize picture = PixmapHolder::getpm(PixmapHolder::MainMenu).size();
+        QSize size;
+        size = picture.scaled(this->size(), Qt::KeepAspectRatio);
+        return QRect(QPoint((width() - size.width()) / 2, (height() - size.height()) / 2), size);
+    }
+
+    QList<Placed> m_buttons;
+};
+
+}
+
 DroidBattles::DroidBattles()
 {
-    setWindowFlags(Qt::FramelessWindowHint);
+    ScreenManager::manage(this);
     setWindowTitle("DroidBattles " VERSION);
 
     qsrand(time(nullptr)); //Initialize random seed
@@ -62,12 +128,15 @@ DroidBattles::DroidBattles()
         QFile::setPermissions(defaultConfPath, QFileDevice::WriteOwner | QFileDevice::ReadOwner);
     }
 
-    resize(500, 350); //Set size of window
-    setFixedSize(500, 350);
+    // Copy the example bots (and assemble them) the first time the game starts
+    ExampleBots::installOnFirstRun();
 
+    // Same metal background as the battle screen
     QPalette palette;
-    palette.setBrush(backgroundRole(), QBrush(PixmapHolder::getpm(PixmapHolder::MainMenu)));
+    palette.setBrush(backgroundRole(), QBrush(PixmapHolder::getpm(PixmapHolder::MetalBackground)));
+    palette.setColor(foregroundRole(), Qt::white);
     setPalette(palette);
+    setAutoFillBackground(true);
 
     QAction *creatorAction = new QAction(this);
     creatorAction->setShortcut(Qt::Key_F2);
@@ -84,7 +153,7 @@ DroidBattles::DroidBattles()
     connect(quitAction, &QAction::triggered, this, &DroidBattles::quit);
     addAction(quitAction);
 
-    m_createButton = new PixButton("Bot Creator (F2)", this);
+    m_createButton = new PixButton("Bot Creator", this);
     m_configButton = new PixButton("Config editor", this);
     m_skirmishButton = new PixButton("Normal battle", this);
     m_deathmatchButton = new PixButton("Deathmatch battle", this);
@@ -93,22 +162,27 @@ DroidBattles::DroidBattles()
     m_kothButton = new PixButton("KOTH tournament", this);
     m_cupButton = new PixButton("Cup tournament", this);
     m_creditsButton = new PixButton("About DroidBattles", this);
-    m_docButton = new PixButton("Documentation (F1)", this);
-    m_quitButton = new PixButton("Quit (F10)", this);
+    m_docButton = new PixButton("Documentation", this);
+    m_quitButton = new PixButton("Quit", this);
 
-    m_createButton->setGeometry(88, 18, 324, 34);
-    m_configButton->setGeometry(68, 58, 364, 34);
+    // The desktop menu: the framed background picture with the buttons laid over it at
+    // the desktop window's positions (500x350), scaled to fit the screen.
+    MenuPanel *panel = new MenuPanel(this);
+    panel->add(m_createButton, QRect(88, 18, 324, 34));
+    panel->add(m_configButton, QRect(68, 58, 364, 34));
+    panel->add(m_skirmishButton, QRect(58, 98, 184, 34));
+    panel->add(m_deathmatchButton, QRect(58, 138, 184, 34));
+    panel->add(m_survivalButton, QRect(58, 178, 184, 34));
+    panel->add(m_leagueButton, QRect(258, 98, 184, 34));
+    panel->add(m_kothButton, QRect(258, 138, 184, 34));
+    panel->add(m_cupButton, QRect(258, 178, 184, 34));
+    panel->add(m_creditsButton, QRect(68, 218, 364, 34));
+    panel->add(m_docButton, QRect(88, 258, 324, 34));
+    panel->add(m_quitButton, QRect(118, 298, 264, 34));
 
-    m_skirmishButton->setGeometry(58, 98, 184, 34);
-    m_deathmatchButton->setGeometry(58, 138, 184, 34);
-    m_survivalButton->setGeometry(58, 178, 184, 34);
-
-    m_leagueButton->setGeometry(258, 98, 184, 34);
-    m_kothButton->setGeometry(258, 138, 184, 34);
-    m_cupButton->setGeometry(258, 178, 184, 34);
-    m_creditsButton->setGeometry(68, 218, 364, 34);
-    m_docButton->setGeometry(88, 258, 324, 34);
-    m_quitButton->setGeometry(118, 298, 264, 34);
+    QVBoxLayout *menuLayout = new QVBoxLayout(this);
+    menuLayout->setContentsMargins(0, 0, 0, 0);
+    menuLayout->addWidget(panel);
 
     //Connect the buttons
     connect(m_createButton, &PixButton::clicked, this, &DroidBattles::createb);
@@ -129,6 +203,17 @@ DroidBattles::DroidBattles()
 	*/
 DroidBattles::~DroidBattles()
 {
+}
+
+/**
+	* Back button on the main menu: this is the bottom of the screen stack,
+	* so ask before leaving the app
+	*/
+void DroidBattles::handleBack()
+{
+    if (QMessageBox::question(this, "DroidBattles", "Quit DroidBattles?") == QMessageBox::Yes) {
+        quit();
+    }
 }
 
 /////////////////////////////////////////////////////////////////////
@@ -339,8 +424,8 @@ void DroidBattles::stopdeath()
 void DroidBattles::createb()
 {
     cre = new CreateBot();
-    cre->resize(520, 500);
-    cre->show();
+    //cre->resize(520, 500);
+    cre->showMaximized();
 
     connect(cre, &CreateBot::helpRequested, this, &DroidBattles::onHelpRequested);
 }
@@ -354,11 +439,6 @@ void DroidBattles::about()
     QMessageBox::information(this, "About DroidBattles",
                              "DroidBattles " VERSION " 2018 Martin Sandsmark, 2005-10-07 by Andreas Agorander (Bluefire@bluefire.nu)\n"
                              "get the latest version at https://github.com/sandsmark/droidbattles");
-}
-
-void DroidBattles::showb()
-{
-    batt->show();
 }
 
 /**

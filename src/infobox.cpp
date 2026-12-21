@@ -16,6 +16,7 @@
  ***************************************************************************/
 
 #include "infobox.h"
+#include "screenmanager.h"
 //Added by qt3to4:
 #include <QCloseEvent>
 #include <QLabel>
@@ -24,6 +25,7 @@ InfoBox::InfoBox(const QString &msg, QWidget *parent) :
     QDialog(parent)
 {
     setWindowFlags(Qt::Dialog);
+    ScreenManager::manage(this);
     text = new QLabel(msg, this);
     text->setGeometry(0, 0, 0, 0);
     text->resize(text->sizeHint());

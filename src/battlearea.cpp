@@ -18,6 +18,7 @@
 #include "battlearea.h"
 
 #include "explosion.h"
+#include "screenmanager.h"
 
 #include <QCloseEvent>
 #include <QDebug>
@@ -28,6 +29,10 @@
 #include <QVBoxLayout>
 #include <QtMath>
 #include <QSlider>
+#include <QScrollArea>
+#include <QScroller>
+#include <QStackedWidget>
+#include <QTabWidget>
 
 bool SingleStepMode = false;
 
@@ -40,6 +45,7 @@ BattleArea::BattleArea(const BattleConfig &battleConfig, QPlainTextEdit *dbedit,
 {
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowFlags(Qt::Dialog);
+    ScreenManager::manage(this); // after the flags, they reset the window state
 
     m_debugEnabled = battleConfig.debugMode;
     m_fastMode = battleConfig.fastMode;
@@ -60,7 +66,6 @@ BattleArea::BattleArea(const BattleConfig &battleConfig, QPlainTextEdit *dbedit,
 
     m_maxRounds = battleConfig.maxRounds;
 
-
     // OPen the current config file
     config.load(QStandardPaths::locate(QStandardPaths::AppConfigLocation, "current.cfg"));
 
@@ -68,14 +73,14 @@ BattleArea::BattleArea(const BattleConfig &battleConfig, QPlainTextEdit *dbedit,
     setLayout(mainLayout);
 
     QHBoxLayout *horizontalLayout = new QHBoxLayout;
-    mainLayout->addLayout(horizontalLayout);
-    mainLayout->setMargin(0);
+    mainLayout->addLayout(horizontalLayout, 1);
+    mainLayout->setMargin(6);
 
     for (int i = 0; i < maxbots; i++) {
         botteams[i] = battleConfig.teams[i];
     }
 
-    //Initialize vars
+    // Initialize vars
     numfights = battleConfig.numFights;
     fightsfought = 0;
     for (int x = 0; x < 8; x++) {
@@ -84,23 +89,41 @@ BattleArea::BattleArea(const BattleConfig &battleConfig, QPlainTextEdit *dbedit,
         m_scorePoints[x] = 0;
     }
 
+    // The arena takes the whole screen next to the controls. The bot status
+    // list and the CPU debug windows are pages of the same area, switched
+    // with the buttons in the side panel, so nothing is lost on a small screen.
+    m_viewStack = new QStackedWidget(this);
+    horizontalLayout->addWidget(m_viewStack, 1);
+
     mydrw = new Drawable(this);
-    horizontalLayout->addWidget(mydrw);
+    mydrw->setWorldSize(QSize(m_xSize >> 6, m_ySize >> 6));
+    mydrw->setMinimumSize(160, 160);
+    mydrw->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    mydrw->setPalette(QPalette(QColor(0, 0, 0)));
+    m_viewStack->addWidget(mydrw);
+
     infowindow = new QWidget();
     infowindow->setLayout(new QGridLayout);
-    mainLayout->addWidget(infowindow);
+    QScrollArea *infoScroll = new QScrollArea;
+    infoScroll->setWidgetResizable(true);
+    infoScroll->setWidget(infowindow);
+    QScroller::grabGesture(infoScroll->viewport(), QScroller::TouchGesture);
+    m_viewStack->addWidget(infoScroll);
 
-    mydrw->setMinimumSize(m_xSize >> 6, m_ySize >> 6);
-    mydrw->show();
-    mydrw->setPalette(QPalette(QColor(0, 0, 0)));
+    m_debugTabs = new QTabWidget;
+    m_viewStack->addWidget(m_debugTabs);
+
     playb = new PixButton("Play", this);
     pauseb = new PixButton("Pause", this);
     singles = new PixButton("Singlestep", this);
+
     m_roundCounter = new QLabel("Rounds:");
     m_roundCounter->setVisible(numfights > 1);
     m_roundCounter->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
+
     QLabel *speedLabel = new QLabel("Delay");
     speedLabel->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
+
     m_speedSlider = new QSlider();
     m_speedSlider->setOrientation(Qt::Horizontal);
     m_speedSlider->setMinimum(1);
@@ -112,12 +135,37 @@ BattleArea::BattleArea(const BattleConfig &battleConfig, QPlainTextEdit *dbedit,
     sideLayout->addWidget(playb);
     sideLayout->addWidget(pauseb);
     sideLayout->addWidget(singles);
+    sideLayout->addSpacing(12);
+
+    PixButton *arenaViewButton = new PixButton("Arena", this);
+    PixButton *botsViewButton = new PixButton("Bots", this);
+    m_debugViewButton = new PixButton("Debug", this);
+    m_debugViewButton->setVisible(m_debugEnabled);
+    sideLayout->addWidget(arenaViewButton);
+    sideLayout->addWidget(botsViewButton);
+    sideLayout->addWidget(m_debugViewButton);
+    connect(arenaViewButton, &QAbstractButton::clicked, this, [this]() { m_viewStack->setCurrentIndex(0); });
+    connect(botsViewButton, &QAbstractButton::clicked, this, [this]() { m_viewStack->setCurrentIndex(1); });
+    connect(m_debugViewButton, &QAbstractButton::clicked, this, [this]() { m_viewStack->setCurrentIndex(2); });
+
     sideLayout->addStretch();
     sideLayout->addWidget(m_roundCounter);
     sideLayout->addStretch();
     sideLayout->addWidget(speedLabel);
     sideLayout->addWidget(m_speedSlider);
-    horizontalLayout->addLayout(sideLayout);
+
+    // Same width for every button in the side panel, and readable labels on the metal background
+    for (QPushButton *button : {static_cast<QPushButton *>(playb), static_cast<QPushButton *>(pauseb),
+                                static_cast<QPushButton *>(singles), static_cast<QPushButton *>(arenaViewButton),
+                                static_cast<QPushButton *>(botsViewButton), static_cast<QPushButton *>(m_debugViewButton)}) {
+        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+    QWidget *sidePanel = new QWidget(this);
+    sidePanel->setLayout(sideLayout);
+    sidePanel->setFixedWidth(160);
+    sideLayout->setContentsMargins(0, 0, 0, 0);
+    sidePanel->setStyleSheet("QLabel { color: white; }");
+    horizontalLayout->addWidget(sidePanel);
 
     connect(playb, &QAbstractButton::clicked, this, &BattleArea::play);
     connect(pauseb, &QAbstractButton::clicked, this, &BattleArea::pause);
@@ -132,12 +180,14 @@ BattleArea::BattleArea(const BattleConfig &battleConfig, QPlainTextEdit *dbedit,
     m_speedSlider->setValue(eventH.interval());
 
     connect(&eventH, &QTimer::timeout, this, &BattleArea::execute);
+
     if (m_debugEnabled) {
         // keep parameters
         _dbedit = dbedit;
         _dbl = dbl;
         _dbm = dbm;
     }
+
     missilesLaunched = 0;
 
     startonebattle(firstrun);
@@ -147,8 +197,25 @@ BattleArea::BattleArea(const BattleConfig &battleConfig, QPlainTextEdit *dbedit,
     palette.setColor(foregroundRole(), Qt::white);
     setPalette(palette);
 
-    QSettings settings;
-    restoreGeometry(settings.value("BattleAreaGeometry").toByteArray());
+}
+
+/**
+	* Debug windows are pages in the "Debug" view instead of loose windows
+	*/
+void BattleArea::addDebugPage(DebugWindow *window, const QString &title)
+{
+    window->setWindowFlags(Qt::Widget);
+
+    // The window is taller than the screen, so each page scrolls
+    QScrollArea *scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidget(window);
+    QScroller::grabGesture(scroll->viewport(), QScroller::TouchGesture);
+    // Whoever deletes the debug window (new round, missile gone) removes the tab too
+    connect(window, &QObject::destroyed, scroll, &QObject::deleteLater);
+
+    m_debugTabs->addTab(scroll, title);
 }
 
 /**
@@ -273,11 +340,7 @@ void BattleArea::startonebattle(int y)
         for (int x = 0; x < nCpus; x++) {
             DebugWindow *dw = new DebugWindow(_dbedit, _dbl, _dbm);
             connect(dw, &DebugWindow::dumpmem, this, &BattleArea::dmem);
-            dw->resize(300, 405);
-            dw->show();
-            QString title;
-            title.sprintf("CPU #%d", x);
-            dw->setWindowTitle(title); // set title
+            addDebugPage(dw, QString("CPU #%1").arg(x));
             dbgwindows.push_back(dw);
         }
     }
@@ -817,7 +880,9 @@ void BattleArea::addscrobject(int owner, int X, int Y, int dir, int type,
                 objects[x] = new RadarMissile(X, Y, dir, arg1, arg2, x, *this, temp3, owner);
                 ++missilesLaunched;
                 if (m_debugEnabled && (owner == debugbot)) {
-                    qobject_cast<RadarMissile*>(objects[x])->createDbgWindow(missilesLaunched, _dbedit, _dbl, _dbm);
+                    RadarMissile *missile = qobject_cast<RadarMissile*>(objects[x]);
+                    missile->createDbgWindow(missilesLaunched, _dbedit, _dbl, _dbm);
+                    addDebugPage(missile->debugWindow(), QString("Missile #%1").arg(missilesLaunched));
                 }
                 break;
             case 5:
@@ -1039,8 +1104,6 @@ void BattleArea::onSpeedChange(int value)
 
 void BattleArea::closeEvent(QCloseEvent * /*unused*/)
 {
-    QSettings settings;
-    settings.setValue("BattleAreaGeometry", saveGeometry());
     qDebug() << "CLosed";
     emit closed();
 }
@@ -1078,6 +1141,11 @@ Drawable::Drawable(BattleArea *area) : m_area(area)
     m_redrawTimer->setSingleShot(true);
 }
 
+void Drawable::setWorldSize(const QSize &size)
+{
+    m_worldSize = size;
+}
+
 void Drawable::onRedrawRequested()
 {
     if (!m_redrawTimer->isActive()) {
@@ -1092,15 +1160,16 @@ void Drawable::paintEvent(QPaintEvent *)
     }
 
     const int shortestSide = qMin(width(), height());
-    const QRect drawRect(0, 0, shortestSide, shortestSide);
+    // Square battlefield centered in the available space
+    const QRect drawRect((width() - shortestSide) / 2, (height() - shortestSide) / 2, shortestSide, shortestSide);
 
     QPainter painter(this);
     painter.fillRect(drawRect, Qt::black);
 
     painter.setClipRect(drawRect);
-    painter.translate(20, 20);
-    const double scale = qMin(float(width() - 40) / minimumWidth(),
-                              float(height() - 40) / minimumHeight());
+    painter.translate(drawRect.x() + 20, drawRect.y() + 20);
+    const double scale = qMin(float(width() - 40) / m_worldSize.width(),
+                              float(height() - 40) / m_worldSize.height());
     painter.scale(scale, scale);
 
     for (int x = 0; x < maxobjects; x++) { // Redraw

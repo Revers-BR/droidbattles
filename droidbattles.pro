@@ -1,13 +1,11 @@
 TEMPLATE = app
 TARGET = droidbattles
+# DroidBattles is built for Android only (Qt 5.12, android-clang spec).
 QT += widgets
 CONFIG += c++11
+ANDROID_STL = c++_shared
 
 #CONFIG += sanitizer sanitize_address sanitize_undefined
-
-windows {
-    CONFIG += static exceptions_off rtti_off stl_off
-}
 
 # Input
 HEADERS += src/armor.h \
@@ -25,6 +23,7 @@ HEADERS += src/armor.h \
            src/confstruct.h \
            src/cpu.h \
            src/createbot.h \
+           src/codekeyboard.h \
            src/debugcontents.h \
            src/debugwindow.h \
            src/devchoice.h \
@@ -32,6 +31,7 @@ HEADERS += src/armor.h \
            src/docbrowser.h \
            src/droidbattles.h \
            src/engine.h \
+           src/examplebots.h \
            src/explosion.h \
            src/fuel.h \
            src/infobox.h \
@@ -49,13 +49,13 @@ HEADERS += src/armor.h \
            src/radarmissilelauncher.h \
            src/ram.h \
            src/repair.h \
-           src/resource.h \
            src/robcpu.h \
            src/robots.h \
            src/rocket.h \
            src/rocketlauncher.h \
            src/scandetect.h \
            src/scanner.h \
+           src/screenmanager.h \
            src/screenobject.h \
            src/shield.h \
            src/startcup.h \
@@ -65,7 +65,6 @@ HEADERS += src/armor.h \
            src/starttournament.h \
            src/steering.h \
            src/textmodebattlearea.h \
-           src/textmodefilemanip.h \
            src/timedev.h \
            src/turret.h \
            src/battleconfig.h
@@ -83,12 +82,14 @@ SOURCES += src/armor.cpp \
            src/confedit.cpp \
            src/cpu.cpp \
            src/createbot.cpp \
+           src/codekeyboard.cpp \
            src/debugwindow.cpp \
            src/devchoice.cpp \
            src/device.cpp \
            src/docbrowser.cpp \
            src/droidbattles.cpp \
            src/engine.cpp \
+           src/examplebots.cpp \
            src/explosion.cpp \
            src/fuel.cpp \
            src/infobox.cpp \
@@ -112,6 +113,7 @@ SOURCES += src/armor.cpp \
            src/rocketlauncher.cpp \
            src/scandetect.cpp \
            src/scanner.cpp \
+           src/screenmanager.cpp \
            src/screenobject.cpp \
            src/shield.cpp \
            src/startcup.cpp \
@@ -121,7 +123,6 @@ SOURCES += src/armor.cpp \
            src/starttournament.cpp \
            src/steering.cpp \
            src/textmodebattlearea.cpp \
-           src/textmodefilemanip.cpp \
            src/timedev.cpp \
            src/turret.cpp \
            src/confstruct.cpp
@@ -130,8 +131,13 @@ RESOURCES += images.qrc \
     configs.qrc \
     doc.qrc
 
-unix:!mac {
-    isEmpty(PREFIX):PREFIX = /usr
-    target.path = $$PREFIX/bin
-    INSTALLS += target
-}
+DISTFILES += \
+    android/AndroidManifest.xml \
+    android/gradle/wrapper/gradle-wrapper.jar \
+    android/gradlew \
+    android/res/values/libs.xml \
+    android/build.gradle \
+    android/gradle/wrapper/gradle-wrapper.properties \
+    android/gradlew.bat
+
+ANDROID_PACKAGE_SOURCE_DIR = $$PWD/android

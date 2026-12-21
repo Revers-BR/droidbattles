@@ -64,7 +64,7 @@ private:
     QComboBox *comb;
     QLineEdit *arg1;
     QButtonGroup *level;
-    QRadioButton *levels[5];
+    QPushButton *levels[5];
     QIntValidator *valid;
     int dev;
     int chosenlevel;

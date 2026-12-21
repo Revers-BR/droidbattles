@@ -22,21 +22,24 @@
 #include <qstring.h>
 //Added by qt3to4:
 #include <QCloseEvent>
+#include "screenmanager.h"
 
 /**
   *@author Andreas Agorander
   */
 
-class DocBrowser : public QTextBrowser
+class DocBrowser : public QTextBrowser, public BackHandler
 {
 
 public:
     DocBrowser(const QString &src);
     ~DocBrowser() override;
-    void closeEvent(QCloseEvent *e) override;
+    // Android Back button: go back in the history, then close
+    void handleBack() override;
 
 public slots:
     void lookUp(const QString &keyword);
+
 };
 
 #endif

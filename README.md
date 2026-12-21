@@ -3,16 +3,23 @@ droidbattles
 
 ![screenshot](/doc/screenshot.png)
 
+A robot programming game: write assembly programs for your bots and let them fight.
+This fork is Android only.
 
 Building
 ========
 
-To build on Linux, run qmake && make after installing the relevant Qt packages and a C++ compiler.
+Needs Windows with the Android SDK, JDK 11-17 and Python. The script downloads
+Qt 5.12 (Android, arm64) and the NDK r19c if they are missing, then builds the APK:
 
-On Arch Linux; `pacman -S gcc qt5-base`.
+    scripts\build-android.cmd                # debug APK in build\win-arm64-v8a-debug
+    scripts\build-android.cmd -Install -Run  # also install and start on the connected device
 
-On Fedora; `dnf install make gcc-c++ qt-devel`.
+Other options: `-Clean`, `-BuildType Release`, `-Abi armeabi-v7a|x86`, `-QtRoot D:\Qt`.
 
-On Debian; `apt install make g++ qt5base-dev`.
+Navigation
+==========
 
-On macOS using the official Qt SDK package is probably the easiest: https://download.qt.io/archive/qt/5.10/5.10.1/qt-opensource-mac-x64-5.10.1.dmg
+Each screen is a full screen window. The Back button closes the current screen
+and returns to the previous one (see `src/screenmanager.cpp`); on the main menu it
+asks before quitting.

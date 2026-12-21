@@ -28,6 +28,7 @@
 #include <QFileDialog>
 #include <qcheckbox.h>
 #include "battleconfig.h"
+#include "screenmanager.h"
 //Added by qt3to4:
 #include <QCloseEvent>
 /**
@@ -37,7 +38,7 @@
 
 class PixButton;
 
-class StartTournament : public QDialog
+class StartTournament : public QDialog, public BackHandler
 {
 
     Q_OBJECT
@@ -48,6 +49,8 @@ public:
     int getnumofbots();
     QString getbotfile(int x);
     void closeEvent(QCloseEvent *e) override;
+    // Android Back button: same as pressing cancel
+    void handleBack() override { emit cancelclicked(); }
     int getnumfights();
     int getlength();
     int getxsize();

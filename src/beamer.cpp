@@ -76,10 +76,8 @@ int Beamer::readPort(uint8_t port)
     switch (port) {
     case 0:
         return relang;
-        break;
     case 1:
         return length;
-        break;
     }
     return 0;
 }

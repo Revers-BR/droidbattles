@@ -207,9 +207,6 @@ void RadarMissile::createDbgWindow(int id, QPlainTextEdit *e, int *l, int *m)
 {
     delete dbgWindow;
     dbgWindow = new DebugWindow(e, l, m);
-    dbgWindow->resize(300, 405);
-    dbgWindow->show();
-    QString title;
-    title.sprintf("Missile #%d", id);
-    dbgWindow->setWindowTitle(title); // set title
+    // The battle screen puts the window in its debug view
+    Q_UNUSED(id);
 }

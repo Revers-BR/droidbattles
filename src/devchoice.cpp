@@ -33,6 +33,16 @@ DevChoice::DevChoice(CreateBot *cre, QWidget *parent, int num) :
 {
     QGridLayout *mainLayout = new QGridLayout;
     setLayout(mainLayout);
+    mainLayout->setHorizontalSpacing(10);
+    mainLayout->setVerticalSpacing(8);
+    setTitle(QString("Device %1").arg(num));
+    // One rounded card per device; the five levels form a segmented control
+    setStyleSheet(
+        "DevChoice { background: #f7f6f0; border: 1px solid #c9c8bf; border-radius: 12px;"
+        "            margin-top: 22px; padding: 8px; }"
+        "DevChoice::title { subcontrol-origin: margin; left: 14px; color: #4d6a2a; font-weight: bold; }"
+        "QPushButton#level { border: 1px solid #b5b4aa; border-radius: 8px; background: #ffffff; }"
+        "QPushButton#level:checked { background: #4d6a2a; color: white; border-color: #3b5320; }");
 
     chosenlevel = 0;
     dev = 0;
@@ -62,29 +72,42 @@ DevChoice::DevChoice(CreateBot *cre, QWidget *parent, int num) :
     comb->addItem("beam");
     comb->addItem("AS-rocket");
     mainLayout->addWidget(comb, 0, 0);
+    mainLayout->setColumnStretch(0, 1);
 
     level = new QButtonGroup(this);
-    QGroupBox *radioButtons = new QGroupBox;
-    QHBoxLayout *levelsLayout = new QHBoxLayout(radioButtons);
-    levelsLayout->setMargin(0);
-    radioButtons->setFlat(true);
+    level->setExclusive(true);
+    QWidget *levelRow = new QWidget;
+    QHBoxLayout *levelsLayout = new QHBoxLayout(levelRow);
+    levelsLayout->setContentsMargins(0, 0, 0, 0);
+    levelsLayout->setSpacing(6);
+    QLabel *levelCaption = new QLabel("Level");
+    levelsLayout->addWidget(levelCaption);
     for (x = 0; x < 5; x++) {
-        levels[x] = new QRadioButton(radioButtons);
-        levelsLayout->addWidget(levels[x]);
+        levels[x] = new QPushButton(QString::number(x + 1));
+        levels[x]->setObjectName("level");
+        levels[x]->setCheckable(true);
+        levels[x]->setMinimumHeight(48);
+        levels[x]->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        levelsLayout->addWidget(levels[x], 1);
         level->addButton(levels[x], x);
     }
-    mainLayout->addWidget(radioButtons, 1, 0);
+    levels[0]->setChecked(true);
+    mainLayout->addWidget(levelRow, 1, 0);
 
     arg1 = new QLineEdit(this);
     mainLayout->addWidget(arg1, 0, 1);
     connect(level, QOverload<int>::of(&QButtonGroup::buttonClicked), this, &DevChoice::levelchosen);
-    arg1->setMaximumWidth(100);
+    arg1->setFixedWidth(120);
+    arg1->setPlaceholderText("arg");
+    arg1->setToolTip("Extra argument of the device");
     valid = new QIntValidator(0, 31, this);
     arg1->setValidator(valid);
     showcost = new QLabel("Cost", this);
+    showcost->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     mainLayout->addWidget(showcost, 1, 1, 1, 2);
 
-    info = new QPushButton("info", this);
+    info = new QPushButton("Info", this);
+    info->setFixedWidth(140);
     mainLayout->addWidget(info, 0, 2);
 
     QObject::connect(this, SIGNAL(change()), this, SLOT(costchanged()));

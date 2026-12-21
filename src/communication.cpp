@@ -80,7 +80,6 @@ int Communication::readPort(uint8_t port)
     switch (port) {
     case 0:
         return nummsg;
-        break;
     case 1:
         msg = msglist[0];
         for (int x = 0; x < 31; x++) {
@@ -88,13 +87,10 @@ int Communication::readPort(uint8_t port)
         }
         nummsg--;
         return msglist[0];
-        break;
     case 2:
         return intenabled;
-        break;
     case 3:
         return ourbot->number();
-        break;
     }
     return 0;
 }

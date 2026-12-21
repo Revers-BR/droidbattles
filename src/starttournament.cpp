@@ -17,11 +17,16 @@
 
 #include "starttournament.h"
 //Added by qt3to4:
+#include "examplebots.h"
 #include "pixbutton.h"
 #include <QCloseEvent>
 #include <QGridLayout>
 #include <QLabel>
+#include <QHBoxLayout>
+#include <QScrollArea>
+#include <QScroller>
 #include <QSettings>
+#include <QVBoxLayout>
 
 #define SETTINGS_BOTFILES "BotFiles"
 #define SETTINGS_NUMFIGHTS "NumFights"
@@ -37,6 +42,8 @@
 StartTournament::StartTournament(const QString &type) :
     m_type(type)
 {
+    ScreenManager::manage(this);
+
     botfiles = new QListWidget(this);
 
     press[0] = new PixButton("Add bot", this);
@@ -106,10 +113,26 @@ StartTournament::StartTournament(const QString &type) :
     l->addWidget(seedinfo, 7, 0);
     l->addWidget(seed, 7, 2);
 
-    l->addWidget(readyb, 8, 1);
-    l->addWidget(cancelb, 8, 2);
+    lengthfight->setWordWrap(true);
+    botfiles->setMinimumHeight(160);
+    QScroller::grabGesture(botfiles->viewport(), QScroller::TouchGesture);
 
-    setLayout(l);
+    // The settings scroll, the OK / cancel buttons stay in reach at the bottom
+    QWidget *content = new QWidget;
+    content->setLayout(l);
+    QScrollArea *scrollArea = new QScrollArea(this);
+    scrollArea->setWidgetResizable(true);
+    scrollArea->setFrameShape(QFrame::NoFrame);
+    scrollArea->setWidget(content);
+    QScroller::grabGesture(scrollArea->viewport(), QScroller::TouchGesture);
+
+    QHBoxLayout *buttonsLayout = new QHBoxLayout;
+    buttonsLayout->addWidget(readyb);
+    buttonsLayout->addWidget(cancelb);
+
+    QVBoxLayout *mainLayout = new QVBoxLayout(this);
+    mainLayout->addWidget(scrollArea, 1);
+    mainLayout->addLayout(buttonsLayout);
 
     m_randomDevice = std::make_shared<std::mt19937>(BattleConfig::seedingDevice());
 
@@ -141,7 +164,7 @@ QString StartTournament::getbotfile(int x)
 void StartTournament::choosefile()
 {
     QSettings settings;
-    QString filename = QFileDialog::getOpenFileName(this, tr("Select bot file"), settings.value("LastBotPath").toString(), "*.bot");
+    QString filename = QFileDialog::getOpenFileName(this, tr("Select bot file"), settings.value("LastBotPath", ExampleBots::botsDirectory()).toString(), "*.bot");
     if (filename.isEmpty()) {
         return;
     }

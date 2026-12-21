@@ -17,6 +17,7 @@
 
 #include "pixbutton.h"
 #include <QDebug>
+#include <QPainterPath>
 #include <QStyleOptionButton>
 #include <QStylePainter>
 
@@ -41,7 +42,14 @@ void PixButton::paintEvent(QPaintEvent * /*unused*/)
     }
 
     const QRect r(rect().marginsRemoved(QMargins(2, 2, 2, 2)));
-    paint.setBrush(QBrush(PixmapHolder::getpm(PixmapHolder::BackButton)));
+    // Stretch the image over the button; tiling it left visible seams
+    // on buttons wider than the image.
+    QPainterPath shape;
+    shape.addRoundedRect(r, 3, 3);
+    paint.setClipPath(shape);
+    paint.drawPixmap(r, PixmapHolder::getpm(PixmapHolder::BackButton));
+    paint.setClipping(false);
+    paint.setBrush(Qt::NoBrush);
     paint.drawRoundedRect(r, 3, 3);
 
     if (isDown()) {

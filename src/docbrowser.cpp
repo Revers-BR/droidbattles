@@ -18,11 +18,15 @@
 #include "docbrowser.h"
 //Added by qt3to4:
 #include <QCloseEvent>
+#include <QScroller>
 
 DocBrowser::DocBrowser(const QString &src)
 {
+    ScreenManager::manage(this);
+    setAttribute(Qt::WA_DeleteOnClose);
     setSource(src);
-    resize(800, 600);
+    zoomOut(4);
+    QScroller::grabGesture(viewport(), QScroller::TouchGesture);
     show();
 }
 
@@ -30,9 +34,13 @@ DocBrowser::~DocBrowser()
 {
 }
 
-void DocBrowser::closeEvent(QCloseEvent * /*event*/)
+void DocBrowser::handleBack()
 {
-    delete this;
+    if (isBackwardAvailable()) {
+        backward();
+    } else {
+        close();
+    }
 }
 
 void DocBrowser::lookUp(const QString &keyword)

@@ -34,6 +34,8 @@
 #include <QTextStream>
 #include "pixmapholder.h"
 #include "pixbutton.h"
+#include <QMainWindow>
+#include "screenmanager.h"
 
 /**A simple dialog for choosing which bots should fight
   *@author Andreas Agorander
@@ -41,7 +43,7 @@
 
 class QLabel;
 
-class StartsBatt : public QDialog
+class StartsBatt : public QMainWindow, public BackHandler
 {
 
     Q_OBJECT
@@ -57,6 +59,8 @@ public:
     int getysize();
     bool getifteams();
     int getbotteam(int bot);
+    // Android Back button: same as pressing Cancel
+    void handleBack() override { emit cancelclicked(); }
 
 private slots:
 
@@ -71,7 +75,6 @@ signals:
 
 protected:
     virtual void loadfilesettings();
-    void closeEvent(QCloseEvent *) override;
 
     int numofbots;
     QString botfiles[8];

@@ -42,6 +42,7 @@ class DevChoice;
 class MyQMultiLineEdit;
 class QPlainTextEdit;
 class QComboBox;
+class QTabWidget;
 class Instruction;
 class BattleArea;
 class StartsBatt;
@@ -76,9 +77,13 @@ public:
     void addint(QString &str, int integ);
     int devnum(int sort, int num);
 
+    /** Loads a .basm file and writes the assembled .bot next to it, without showing any UI */
+    static bool assembleFile(const QString &basmPath);
+
 private slots:
     void newb();
     void open();
+    void openExample(const QString &name);
     void save();
     void saveas();
     void closec();
@@ -105,6 +110,7 @@ signals:
 
 private:
     bool loadFile(const QString &filename);
+    void offerToSave(const QString &then);
     bool assemble();
 
     uint32_t RAMAMOUNT;
@@ -121,6 +127,8 @@ private:
     QMenuBar *menb;
     QComboBox *amountRAM;
     QScrollArea *scrvw;
+    QTabWidget *m_tabs;
+    class CodeKeyboard *m_keyboard;
     QWidget *boxarea;
     QString botname;
     QPushButton *gfxbutton;

@@ -1,6 +1,8 @@
 <RCC>
     <qresource prefix="/">
         <file>misc/current.cfg</file>
+        <file>misc/example1.basm</file>
+        <file>misc/teamtracker.basm</file>
         <file>misc/heavy.cfg</file>
         <file>misc/light.cfg</file>
         <file>misc/medium.cfg</file>

@@ -51,6 +51,7 @@ public:
     int writetoBattleArea(int bot, int dev, int choice, int arg1, int arg2) override;
     int returnRadar() override;
     void createDbgWindow(int, QPlainTextEdit *, int *, int *);
+    DebugWindow *debugWindow() const { return dbgWindow; }
 
 private:
     TextmodeBattleArea *ourarea;

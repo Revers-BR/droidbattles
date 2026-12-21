@@ -1,2 +1,5 @@
-build-*/
-*.pro.user
+build/
+*.pro.user*
+
+.build-tools/
+aqtinstall.log

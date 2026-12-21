@@ -42,8 +42,9 @@
 #include <qpixmapcache.h>
 #include <QPointer>
 
-// application specific includes
-//#include "resource.h"
+#include <array>
+
+#include "screenmanager.h"
 
 class CreateBot;
 class StartsBatt;
@@ -61,13 +62,14 @@ class PixButton;
   * This Class is the base class for the application. It sets up the main
   * window and providing buttons for starting other parts of the program
   */
-class DroidBattles : public QWidget
+class DroidBattles : public QWidget, public BackHandler
 {
     Q_OBJECT
 
 public:
     DroidBattles();
     ~DroidBattles() override;
+    void handleBack() override;
 
 private:
     void enabletourneys();
@@ -85,7 +87,6 @@ private:
     QPushButton *m_creditsButton;
     QPushButton *m_docButton;
     QPushButton *m_quitButton;
-    QPixmap *bnpm;
     /** Pointers to the various types of objects the menu object can start */
     // Editor for creating the bots
     QPointer<CreateBot> cre;
@@ -93,9 +94,6 @@ private:
     QPointer<BattleArea> batt;
     // Widget for startup of battle (ie determine which bots should fight)
     QPointer<StartsBatt> ssb;
-    // Message box showing some 'about' info about the application
-    QMessageBox *aboutb;
-
     QPointer<KothTournament> kotht;
     QPointer<StartCup> cuptournament;
     QPointer<StartTournament> stment;
@@ -103,11 +101,6 @@ private:
     QPointer<DocBrowser> browser;
 
     ConfEdit *ccf;
-    char *currentdir;
-    /** Status variables */
-    bool editrunning;
-    bool battlerunning;
-
     // State variables for battle and tournament management
     std::array<int, 8> teams;
     int wingames[64];
@@ -129,7 +122,6 @@ private slots:
     //Menu Item functions
     void createb();
     void about();
-    void showb();
     void quit();
     void editconf();
 

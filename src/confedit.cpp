@@ -21,6 +21,7 @@
 #include <QGridLayout>
 #include <QLabel>
 #include <QMessageBox>
+#include <QScroller>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTextStream>
@@ -28,6 +29,7 @@
 
 #include "commonsymbols.h"
 #include "confstruct.h"
+#include "screenmanager.h"
 
 /**
 	* Constructor: Init GUI
@@ -37,6 +39,7 @@ ConfEdit::ConfEdit()
     QVBoxLayout *mainLayout = new QVBoxLayout;
     setLayout(mainLayout);
 
+    ScreenManager::manage(this);
     setAttribute(Qt::WA_DeleteOnClose);
 
     defaultbutton = new QPushButton("Load default values", this);
@@ -71,6 +74,7 @@ ConfEdit::ConfEdit()
     setarea = new QWidget();
     QVBoxLayout *setareaLayout = new QVBoxLayout(setarea);
     scroll->setWidgetResizable(true);
+    QScroller::grabGesture(scroll->viewport(), QScroller::TouchGesture);
     scroll->setWidget(setarea);
 
     maxdevl = new QLabel("Maximum number of devices: ", setarea);
